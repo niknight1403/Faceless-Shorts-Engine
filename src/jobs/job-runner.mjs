@@ -7,7 +7,7 @@ import { createSubtitles } from "../content/subtitles.mjs";
 const ACTIVE_STATUSES = new Set(["generating_assets", "rendering", "validating"]);
 
 export class JobRunner {
-  constructor({ store, provider, renderer, validator, config, textRegistry = null, speechProvider = null }) {
+  constructor({ store, provider, renderer, validator, config, textRegistry = null, speechProvider = null, imageProvider = null }) {
     this.store = store;
     this.provider = provider;
     this.renderer = renderer;
@@ -15,6 +15,7 @@ export class JobRunner {
     this.config = config;
     this.textRegistry = textRegistry;
     this.speechProvider = speechProvider;
+    this.imageProvider = imageProvider;
     this.queue = [];
     this.scheduled = new Set();
     this.isPumping = false;
@@ -107,7 +108,7 @@ export class JobRunner {
         });
       }
       await this.runStep(jobId, "fetch_image", "generating_assets", 10, async () => {
-        return this.provider.fetchImage({ prompt: plan?.scenes[0].visual || job.topic, outputPath: imagePath });
+        return (this.imageProvider || this.provider).fetchImage({ prompt: plan?.scenes[0].visual || job.topic, outputPath: imagePath });
       });
       await this.runStep(jobId, "fetch_audio", "generating_assets", 22, async () => {
         return (this.speechProvider || this.provider).synthesizeSpeech({ text: plan ? plan.scenes.map(s => s.narration).join(" ") : job.topic, outputPath: audioPath });
