@@ -1,6 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { prepareSceneAssets } from "../content/scene-assets.mjs";
+import { renderScenes } from "../render/render-scenes.mjs";
 import { planScript } from "../content/script-planner.mjs";
 import { createSubtitles } from "../content/subtitles.mjs";
 
@@ -107,6 +109,10 @@ export class JobRunner {
           return result;
         });
       }
+      if (plan && this.imageProvider && this.speechProvider) {
+        const assets = await this.runStep(jobId, "scene_assets", "generating_assets", 10, () => prepareSceneAssets({plan,directory:assetDirectory,imageProvider:this.imageProvider,speechProvider:this.speechProvider}));
+        await this.runStep(jobId, "render_scenes", "rendering", 55, () => renderScenes({assets,renderer:this.renderer,outputPath,ffmpegBin:this.config.ffmpegBin,timeoutMs:this.config.renderTimeoutMs}));
+      } else {
       await this.runStep(jobId, "fetch_image", "generating_assets", 10, async () => {
         return (this.imageProvider || this.provider).fetchImage({ prompt: plan?.scenes[0].visual || job.topic, outputPath: imagePath });
       });
@@ -123,6 +129,7 @@ export class JobRunner {
           durationSeconds: job.durationSeconds,
         });
       });
+      }
       const metadata = await this.runStep(jobId, "validate_video", "validating", 85, async () => {
         return this.validator.validate({
           filePath: outputPath,
